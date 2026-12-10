@@ -188,10 +188,10 @@ setTimeout(fin,15000);
    function localCreate(id,pw){var a=laGet();if(a[id]){msg('Este nome/e-mail ja tem conta neste aparelho. Toque em Entrar.');return Promise.resolve(false);}
      return lhash(id+'|'+pw).then(function(h){a[id]={h:h,t:Date.now()};if(!laSet(a)){msg('Nao consegui salvar a conta (armazenamento bloqueado). Entre como convidado.');return false;}enterLocal(id);return true;});}
    function localLogin(id,pw){var a=laGet();if(!a[id])return Promise.resolve('none');return lhash(id+'|'+pw).then(function(h){if(a[id].h!==h)return 'bad';enterLocal(id);return 'ok';});}
-   function resume(){var sid='';try{sid=localStorage.getItem(LS_KEY)||'';if(sid&&laGet()[sid]&&localStorage.getItem('mf_login')==='local'){enterLocal(sid);return true;}}catch(e){}return false;}
+   function resume(){var sid='';try{sid=localStorage.getItem(LS_KEY)||'';if(sid&&!(fbOK&&sid.indexOf('@')>0)&&laGet()[sid]&&localStorage.getItem('mf_login')==='local'){enterLocal(sid);return true;}}catch(e){}return false;}
    document.getElementById('lgen').addEventListener('click',function(){var raw=document.getElementById('lgem').value.trim(),pw=document.getElementById('lgpw').value,id=lid(raw);if(!raw||!pw){msg('Digite seu e-mail (ou nome de usuario) e sua senha.');return;}msg('Entrando...');
      var mail=raw.indexOf('@')>0;
-     localLogin(id,pw).then(function(r){if(r==='ok')return;
+     ((mail&&fbOK)?Promise.resolve('none'):localLogin(id,pw)).then(function(r){if(r==='ok')return;
        if(!fbOK||!mail){msg(r==='bad'?'Senha incorreta.':'Conta nao encontrada neste aparelho. Toque em Criar conta.');return;}
        auth.signInWithEmailAndPassword(raw,pw).catch(function(e){msg(r==='bad'?'Senha incorreta.':friendly(e));});});});
    document.getElementById('lgcr').addEventListener('click',function(){var raw=document.getElementById('lgem').value.trim(),pw=document.getElementById('lgpw').value,id=lid(raw);if(!raw||!pw){msg('Digite seu e-mail (ou nome de usuario) e crie uma senha.');return;}if(pw.length<6){msg('A senha precisa ter pelo menos 6 caracteres.');return;}msg('Criando conta...');
@@ -199,8 +199,7 @@ setTimeout(fin,15000);
      if(!fbOK||!mail){localCreate(id,pw).then(function(ok){if(ok)toast('Conta criada neste aparelho.');});return;}
      auth.createUserWithEmailAndPassword(raw,pw).catch(function(e){var c=(e&&e.code)||'';
        if(c==='auth/email-already-in-use'||c==='auth/invalid-email'||c==='auth/weak-password'){msg(friendly(e));return;}
-       console.warn('Cadastro na nuvem indisponivel ('+c+'). Criando conta local.',e);
-       localCreate(id,pw).then(function(ok){if(ok)toast('Nuvem indisponivel: conta criada neste aparelho.');});});});
+       console.warn(e);msg(c==='auth/operation-not-allowed'?'Ative E-mail/senha no Firebase (Metodo de login).':'Erro na nuvem: '+(c||e.message));});});
    document.getElementById('lggo').addEventListener('click',function(){if(!auth){msg('Sem conexao com o Firebase.');return;}if(location.protocol==='file:'){msg('Login com Google so funciona com o jogo hospedado (link https).');return;}
      var g=new firebase.auth.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});msg('Abrindo o Google...');
      function falhou(e){var c=(e&&e.code)||'';msg(c==='auth/popup-closed-by-user'?'Login cancelado.':c==='auth/unauthorized-domain'?'Adicione o dominio do jogo em Authentication > Dominios autorizados.':c==='auth/operation-not-allowed'?'Ative o login do Google no console do Firebase.':friendly(e));}
